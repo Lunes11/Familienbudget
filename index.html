@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Handy-App: keine externen Verbindungen. Daten nur auf dem Gerät (localStorage) und in exportierten Dateien. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#2b6cb0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'">
+<title>Familienbudget</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --surface: #ffffff; --line: #e4e2dc; --line-strong: #cfccc4;
+    --ink: #1f1e1c; --ink-2: #5c5a55; --ink-3: #8a877f;
+    --accent: #2b6cb0; --accent-soft: #e6eef8;
+    --good: #2f7d4f; --good-soft: #e5f2ea; --bad: #b3261e; --bad-soft: #fae6e4;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161616; --surface: #1f1f1f; --line: #2e2e2e; --line-strong: #444;
+      --ink: #ecebe8; --ink-2: #b4b1aa; --ink-3: #85827b;
+      --accent: #6aa5e8; --accent-soft: #1c2a3a;
+      --good: #6cc495; --good-soft: #17291f; --bad: #f08a80; --bad-soft: #321b19;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  header { background: var(--surface); border-bottom: 1px solid var(--line); padding: 14px 24px;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+  h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { background: none; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    font: inherit; color: var(--ink-2); }
+  nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tools { display: flex; gap: 6px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .tile .lbl { color: var(--ink-2); font-size: 13px; }
+  .tile .val { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .sub { color: var(--ink-3); font-size: 12px; margin-top: 2px; }
+  .tile.hl { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.sum td { font-weight: 600; border-top: 2px solid var(--line-strong); }
+  tr.muted td { color: var(--ink-3); }
+  input, select, textarea { font: inherit; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 7px; }
+  input[type=number] { text-align: right; width: 110px; }
+  input[type=month] { width: 140px; }
+  input.w-full { width: 100%; }
+  button.btn { font: inherit; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+    border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+  button.btn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.icon { border: none; background: none; color: var(--ink-3); cursor: pointer; font-size: 16px; padding: 2px 6px; }
+  button.icon:hover { color: var(--bad); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .monthnav { display: flex; align-items: center; gap: 8px; }
+  .monthnav .m { font-size: 18px; font-weight: 600; min-width: 130px; text-align: center; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; background: var(--accent-soft); color: var(--accent); }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+  .diff-bad { color: var(--bad); font-weight: 600; } .diff-good { color: var(--good); }
+  .hint { color: var(--ink-3); font-size: 12px; }
+  .rule { background: var(--bg); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+  .rule b { color: var(--ink); }
+  label.f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-2); }
+  .phase { border-left: 4px solid var(--accent); }
+  .chart { position: relative; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line-strong);
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  tr.cur td { background: var(--accent-soft); }
+  .hidden { display: none; }
+  @media (max-width: 640px) {
+    header { padding: 10px 12px; gap: 8px; }
+    header h1 { font-size: 16px; }
+    nav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+    nav button { padding: 7px 10px; white-space: nowrap; }
+    main { padding: 12px 10px 60px; }
+    .card { padding: 12px; }
+    .g4 { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .g2 { grid-template-columns: 1fr; }
+    .tile { padding: 10px 12px; }
+    .tile .val { font-size: 19px; }
+    .monthnav .m { font-size: 16px; min-width: 100px; }
+    input, select, button.btn { font-size: 16px; } /* verhindert Zoom auf iPhone */
+    input[type=number] { width: 95px; }
+    .row > input, .row > select { flex: 1 1 140px; }
+  }
+  @media print { header nav, .tools, button { display: none !important; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Familienbudget</h1>
+  <nav id="nav">
+    <button data-tab="monat" class="active">Monat</button>
+    <button data-tab="uebersicht">Übersicht &amp; Sparkonto</button>
+    <button data-tab="fixkosten">Fixkosten</button>
+    <button data-tab="regeln">Phasen &amp; Regeln</button>
+  </nav>
+  <div class="tools">
+    <button class="btn" id="btnExport" title="Alle Daten als Datei sichern">Sichern</button>
+    <button class="btn" id="btnImport" title="Gesicherte Datei laden">Laden</button>
+    <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
+  </div>
+</header>
+<main id="app"></main>
+
+<script>
+'use strict';
+/* ================= Daten ================= */
+const KEY = 'familienbudget.v1';
+let uid = 0; const newId = () => 'i' + Date.now().toString(36) + (uid++).toString(36);
+
+const DEFAULT = {
+  version: 1, _leer: true,
+  persons: { a: 'Person A', b: 'Person B' },
+  range: { to: '' },
+  items: [
+    { id: 'miete', name: 'Miete', betrag: 0, freq: 'monat', typ: 'kosten', from: '', to: '', notiz: '' },
+    { id: 'kk', name: 'Krankenkasse', betrag: 0, freq: 'monat', typ: 'kosten', from: '', to: '', notiz: '' },
+    { id: 'essen', name: 'Essen & Haushalt', betrag: 0, freq: 'monat', typ: 'kosten', from: '', to: '', notiz: '' }
+  ],
+  phases: [
+    { id: 'p1', name: 'Standard', from: '', split: 'gleich', pctA: 50,
+      lohnA: 0, lohnB100: 0, pensumB: 100, vorsorge: 'keine', anteilBausSparkonto: false }
+  ],
+  vorsorge: { bvgAG: 0, bvgAN: 0, s3a: 0, extras: [] },
+  sparkonto: { start: 0, startMonth: '', buchungen: [] },
+  ist: {}
+};
+(() => { const n = new Date(); const m = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0');
+  DEFAULT.phases[0].from = m; DEFAULT.sparkonto.startMonth = m;
+  DEFAULT.range.to = (n.getFullYear() + 2) + '-12'; })();
+
+let S = load();
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+  return structuredClone(DEFAULT);
+}
+function save() { delete S._leer; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert('Speichern im Browser fehlgeschlagen. Bitte „Sichern“ verwenden.'); } }
+
+/* ================= Hilfsfunktionen ================= */
+const MN = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const addM = (m, k) => { let [y, mo] = m.split('-').map(Number); mo += k; y += Math.floor((mo - 1) / 12); mo = ((mo - 1) % 12 + 12) % 12 + 1; return y + '-' + String(mo).padStart(2, '0'); };
+const mLabel = m => { const [y, mo] = m.split('-'); return MN[+mo - 1] + ' ' + y; };
+const nowM = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const r2 = x => Math.round(x * 100) / 100;
+const fmt = (x, dec = 2) => (x < 0 ? '−' : '') + Math.abs(r2(x)).toLocaleString('de-CH', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const chf = x => 'CHF ' + fmt(x);
+const num = v => { const n = parseFloat(String(v).replace(/['’\s]/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const FREQ = { monat: 1, quartal: 3, halbjahr: 6, jahr: 12 };
+const pA = () => S.persons.a, pB = () => S.persons.b;
+
+/* ================= Berechnung (Spielregeln) ================= */
+function phaseFor(m) {
+  const ps = [...S.phases].sort((x, y) => x.from.localeCompare(y.from));
+  let cur = null; for (const p of ps) if (p.from <= m) cur = p; return cur;
+}
+function activeItems(m) { return S.items.filter(i => (!i.from || i.from <= m) && (!i.to || m <= i.to)); }
+
+function calc(m) {
+  const ph = phaseFor(m);
+  const lines = activeItems(m).map(i => {
+    const mon = num(i.betrag) / (FREQ[i.freq] || 1);
+    return { item: i, soll: mon, signed: i.typ === 'abzug' ? -mon : mon };
+  });
+  const fix = lines.reduce((s, l) => s + l.signed, 0);
+  const sparenIn = lines.filter(l => l.item.typ === 'sparen').reduce((s, l) => s + l.soll, 0);
+  if (!ph) return { m, ph: null, lines, fix, total: fix, aA: 0, aB: 0, sparDelta: 0 };
+
+  const V = S.vorsorge;
+  const base = num(V.bvgAG) + num(V.bvgAN) + num(V.s3a);
+  const extras = (V.extras || []).reduce((s, e) => s + num(e.betrag), 0);
+  const pensum = num(ph.pensumB) / 100;
+  const lohnA = num(ph.lohnA), lohnB = num(ph.lohnB100) * pensum;
+  // Regel: Vorsorge-Ausgleich = fehlender Anteil BVG (AG + AN) + Säule 3a bei reduziertem Pensum
+  const ausgleich = ph.vorsorge === 'ausgleich' ? base * (1 - pensum) : 0;
+  // Regel: Während Urlaub werden Vorsorge + Extras voll aus dem Sparkonto bezahlt
+  const vorsSpar = ph.vorsorge === 'sparkonto' ? base + extras : 0;
+  const total = fix + ausgleich;
+
+  let shareA = 0.5;
+  if (ph.split === 'lohn') shareA = (lohnA + lohnB) > 0 ? lohnA / (lohnA + lohnB) : 0.5;
+  if (ph.split === 'fix') shareA = num(ph.pctA) / 100;
+  const aA = total * shareA, aB = total - aA;
+  const bFromSpar = ph.anteilBausSparkonto ? aB : 0;
+  const buch = (S.sparkonto.buchungen || []).filter(b => b.monat === m).reduce((s, b) => s + num(b.betrag), 0);
+  const sparDelta = sparenIn - bFromSpar - vorsSpar + buch;
+  return { m, ph, lines, fix, ausgleich, vorsSpar, total, shareA, aA, aB, bFromSpar, sparenIn, buch, sparDelta,
+           lohnA, lohnB, restA: lohnA - aA, restB: lohnB - (aB - bFromSpar), base, extras, pensum };
+}
+
+function months() {
+  const start = [S.sparkonto.startMonth, ...S.phases.map(p => p.from)].filter(Boolean).sort()[0] || nowM();
+  const out = []; let m = start; const end = S.range.to || addM(start, 24);
+  while (m <= end && out.length < 240) { out.push(m); m = addM(m, 1); }
+  return out;
+}
+function sparSeries() {
+  let bal = num(S.sparkonto.start); const res = {};
+  for (const m of months()) { if (m >= S.sparkonto.startMonth) bal += calc(m).sparDelta; res[m] = bal; }
+  return res;
+}
+function istOf(m) { if (!S.ist[m]) S.ist[m] = { einzA: '', einzB: '', ausgaben: [] }; return S.ist[m]; }
+
+/* ================= UI-Grundgerüst ================= */
+let tab = 'monat';
+let curM = (() => { const ms = months(); const n = nowM(); return ms.includes(n) ? n : ms[0]; })();
+const app = document.getElementById('app');
+document.getElementById('nav').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]'); if (!b) return;
+  tab = b.dataset.tab; document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('active', x === b)); render();
+});
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k instanceof Node ? k : document.createTextNode(k));
+  return el;
+}
+function field(obj, key, type = 'text', opts = {}) {
+  const el = h('input', { type, value: obj[key] ?? '', class: opts.cls || '', placeholder: opts.ph || '', step: type === 'number' ? 'any' : null });
+  el.addEventListener('change', () => { obj[key] = type === 'number' ? num(el.value) : el.value; save(); render(); });
+  return el;
+}
+function sel(obj, key, options) {
+  const el = h('select', {}, options.map(([v, t]) => h('option', { value: v, selected: obj[key] === v }, t)));
+  el.addEventListener('change', () => { obj[key] = el.value; save(); render(); });
+  return el;
+}
+function render() {
+  const y = window.scrollY; app.innerHTML = '';
+  if (S._leer) app.append(h('div', { class: 'card', style: 'border-color:var(--accent)' },
+    h('h2', {}, 'Willkommen'),
+    'Noch keine Daten. Am Computer „Sichern“ wählen, die Datei z.B. in OneDrive ablegen und hier mit „Laden“ öffnen. Oder unter „Fixkosten“ und „Phasen & Regeln“ selbst erfassen.',
+    h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn primary', onclick: () => document.getElementById('fileImport').click() }, 'Sicherung laden'))));
+  ({ monat: viewMonat, uebersicht: viewUebersicht, fixkosten: viewFixkosten, regeln: viewRegeln })[tab]();
+  window.scrollTo(0, y);
+}
+function tile(lbl, val, sub, hl) { return h('div', { class: 'tile' + (hl ? ' hl' : '') }, h('div', { class: 'lbl' }, lbl), h('div', { class: 'val' }, val), sub ? h('div', { class: 'sub' }, sub) : null); }
+
+/* ================= Ansicht: Monat ================= */
+function viewMonat() {
+  const ms = months(); if (!ms.includes(curM)) curM = ms[0];
+  const c = calc(curM), I = istOf(curM), sp = sparSeries();
+  const idx = ms.indexOf(curM);
+
+  app.append(h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:16px' },
+    h('div', { class: 'monthnav' },
+      h('button', { class: 'btn', onclick: () => { if (idx > 0) { curM = ms[idx - 1]; render(); } } }, '‹'),
+      h('div', { class: 'm' }, mLabel(curM)),
+      h('button', { class: 'btn', onclick: () => { if (idx < ms.length - 1) { curM = ms[idx + 1]; render(); } } }, '›'),
+      h('button', { class: 'btn', onclick: () => { const n = nowM(); if (ms.includes(n)) { curM = n; render(); } } }, 'Heute')),
+    c.ph ? h('span', { class: 'pill' }, 'Phase: ' + c.ph.name) : h('span', { class: 'pill' }, 'Keine Phase definiert')));
+
+  if (!c.ph) { app.append(h('div', { class: 'card' }, 'Für diesen Monat ist keine Phase definiert. Bitte unter „Phasen & Regeln“ ergänzen.')); return; }
+
+  const subB = c.bFromSpar > 0 ? 'wird aus dem Sparkonto bezahlt' : pct(1 - c.shareA) + ' der Kosten';
+  app.append(h('div', { class: 'grid g4', style: 'margin-bottom:16px' },
+    tile('Einzahlung ' + pA(), chf(c.aA), pct(c.shareA) + ' der Kosten', true),
+    tile('Einzahlung ' + pB(), chf(c.aB), subB, true),
+    tile('Total gemeinsames Konto', chf(c.total), c.ausgleich ? 'inkl. Vorsorge-Ausgleich ' + chf(c.ausgleich) : 'pro Monat'),
+    tile('Sparkonto Ende Monat', chf(sp[curM] ?? 0), (c.sparDelta >= 0 ? '+' : '') + fmt(c.sparDelta) + ' in diesem Monat')));
+
+  // Regel-Erklärung
+  const rule = h('div', { class: 'card' }, h('h2', {}, 'So wird gerechnet'));
+  const t = h('table');
+  const rows = [
+    ['Fixkosten netto (inkl. Sparen, abzgl. Zulagen)', c.fix],
+    c.ausgleich ? ['+ Vorsorge-Ausgleich ' + pB() + ' (' + fmt((1 - c.pensum) * 100, 0) + ' % von BVG + 3a)', c.ausgleich] : null,
+    ['= Total gemeinsames Konto', c.total, 'sum']
+  ].filter(Boolean);
+  rows.forEach(([a, b, cl]) => t.append(h('tr', { class: cl || '' }, h('td', {}, a), h('td', { class: 'n' }, chf(b)))));
+  rule.append(t);
+  const splitTxt = c.ph.split === 'gleich' ? 'Aufteilung <b>50 / 50</b>.'
+    : c.ph.split === 'lohn' ? `Aufteilung <b>nach Lohn</b>: ${esc(pA())} ${chf(c.lohnA)} (${pct(c.shareA)}), ${esc(pB())} ${chf(c.lohnB)} (${pct(1 - c.shareA)}).`
+    : `Aufteilung <b>fix</b>: ${esc(pA())} ${pct(c.shareA)}, ${esc(pB())} ${pct(1 - c.shareA)}.`;
+  let extra = '';
+  if (c.bFromSpar) extra += `<br>Anteil ${esc(pB())} (${chf(c.bFromSpar)}) wird <b>aus dem Sparkonto</b> bezahlt.`;
+  if (c.vorsSpar) extra += `<br>Vorsorge ${esc(pB())} (BVG, Säule 3a, Extras) ${chf(c.vorsSpar)} wird <b>aus dem Sparkonto</b> bezahlt.`;
+  rule.append(h('div', { class: 'rule', html: splitTxt + extra +
+    `<br>Bleibt zur freien Verfügung: <b>${esc(pA())} ${chf(c.restA)}</b> · <b>${esc(pB())} ${chf(c.restB)}</b>` }));
+
+  // Einzahlungen Soll/Ist
+  const ein = h('div', { class: 'card' }, h('h2', {}, 'Einzahlungen aufs gemeinsame Konto'));
+  const te = h('table', {}, h('tr', {}, h('th', {}, 'Person'), h('th', { class: 'n' }, 'Soll'), h('th', { class: 'n' }, 'Ist'), h('th', { class: 'n' }, 'Differenz')));
+  [['einzA', pA(), c.aA], ['einzB', pB(), c.aB]].forEach(([k, name, soll]) => {
+    const has = I[k] !== '' && I[k] != null;
+    const d = has ? num(I[k]) - soll : null;
+    te.append(h('tr', {}, h('td', {}, name), h('td', { class: 'n' }, fmt(soll)),
+      h('td', { class: 'n' }, field(I, k, 'number', { ph: 'eingeben' })),
+      h('td', { class: 'n ' + (d == null ? '' : d < -0.5 ? 'diff-bad' : 'diff-good') }, d == null ? '–' : (d > 0 ? '+' : '') + fmt(d))));
+  });
+  ein.append(te, h('div', { class: 'hint', style: 'margin-top:8px' }, 'Tatsächlich überwiesene Beträge eintragen. Rot = weniger eingezahlt als vorgesehen.'));
+
+  app.append(h('div', { class: 'grid g2' }, rule, ein));
+
+  // Budget Soll/Ist
+  const card = h('div', { class: 'card' }, h('h2', {}, 'Budget: Soll / Ist ' + mLabel(curM)));
+  const posten = c.lines.map(l => ({ id: l.item.id, name: l.item.name, soll: l.soll, typ: l.item.typ }));
+  if (c.ausgleich) posten.push({ id: '_vors', name: 'Vorsorge-Ausgleich ' + pB(), soll: c.ausgleich, typ: 'kosten' });
+  const sumIst = id => I.ausgaben.filter(a => a.itemId === id).reduce((s, a) => s + num(a.betrag), 0);
+  const tb = h('table', {}, h('tr', {}, h('th', {}, 'Posten'), h('th', {}, 'Art'), h('th', { class: 'n' }, 'Soll'), h('th', { class: 'n' }, 'Ist'), h('th', { class: 'n' }, 'Differenz')));
+  let sSoll = 0, sIst = 0;
+  posten.forEach(p => {
+    const ist = sumIst(p.id); const sign = p.typ === 'abzug' ? -1 : 1;
+    sSoll += sign * p.soll; sIst += sign * ist;
+    const d = ist - p.soll;
+    const bad = p.typ === 'abzug' ? d < -0.5 : d > 0.5;
+    tb.append(h('tr', { class: ist === 0 ? 'muted' : '' }, h('td', {}, p.name),
+      h('td', {}, { kosten: 'Ausgabe', abzug: 'Eingang', sparen: 'Sparen' }[p.typ]),
+      h('td', { class: 'n' }, fmt(p.soll)), h('td', { class: 'n' }, ist ? fmt(ist) : '–'),
+      h('td', { class: 'n ' + (ist ? (bad ? 'diff-bad' : 'diff-good') : '') }, ist ? (d > 0 ? '+' : '') + fmt(d) : '–')));
+  });
+  const sonst = sumIst('');
+  if (sonst) { sIst += sonst; tb.append(h('tr', {}, h('td', {}, 'Sonstiges (ohne Budgetposten)'), h('td', {}, 'Ausgabe'), h('td', { class: 'n' }, '0.00'), h('td', { class: 'n' }, fmt(sonst)), h('td', { class: 'n diff-bad' }, '+' + fmt(sonst)))); }
+  const dT = sIst - sSoll;
+  tb.append(h('tr', { class: 'sum' }, h('td', {}, 'Total (netto)'), h('td'), h('td', { class: 'n' }, fmt(sSoll)), h('td', { class: 'n' }, fmt(sIst)),
+    h('td', { class: 'n ' + (dT > 0.5 ? 'diff-bad' : 'diff-good') }, (dT > 0 ? '+' : '') + fmt(dT))));
+  card.append(h('div', { class: 'scroll' }, tb));
+
+  // Erfassen
+  const form = { datum: curM + '-' + String(Math.min(new Date().getDate(), 28)).padStart(2, '0'), itemId: posten[0]?.id || '', betrag: '', text: '' };
+  const fd = h('input', { type: 'date', value: form.datum, onchange: e => form.datum = e.target.value });
+  const fi = h('select', { onchange: e => form.itemId = e.target.value },
+    posten.map(p => h('option', { value: p.id }, p.name)), h('option', { value: '' }, 'Sonstiges'));
+  const fb = h('input', { type: 'number', step: 'any', placeholder: 'Betrag', onchange: e => form.betrag = e.target.value });
+  const ft = h('input', { type: 'text', placeholder: 'Notiz (optional)', onchange: e => form.text = e.target.value });
+  const add = () => {
+    form.betrag = fb.value; form.text = ft.value;
+    if (!num(form.betrag)) { fb.focus(); return; }
+    I.ausgaben.push({ id: newId(), datum: fd.value, itemId: fi.value, betrag: num(form.betrag), text: form.text });
+    save(); render();
+  };
+  fb.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+  ft.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+  card.append(h('h3', { style: 'margin-top:20px' }, 'Tatsächliche Ausgabe / Eingang erfassen'),
+    h('div', { class: 'row' }, fd, fi, fb, ft, h('button', { class: 'btn primary', onclick: add }, 'Hinzufügen')));
+
+  if (I.ausgaben.length) {
+    const tl = h('table', { style: 'margin-top:12px' }, h('tr', {}, h('th', {}, 'Datum'), h('th', {}, 'Posten'), h('th', {}, 'Notiz'), h('th', { class: 'n' }, 'Betrag'), h('th')));
+    [...I.ausgaben].sort((a, b) => a.datum.localeCompare(b.datum)).forEach(a => {
+      const p = posten.find(x => x.id === a.itemId) || S.items.find(x => x.id === a.itemId);
+      tl.append(h('tr', {}, h('td', {}, a.datum.split('-').reverse().join('.')), h('td', {}, p ? p.name : 'Sonstiges'), h('td', {}, a.text || ''),
+        h('td', { class: 'n' }, fmt(num(a.betrag))),
+        h('td', { class: 'n' }, h('button', { class: 'icon', title: 'Löschen', onclick: () => { if (confirm('Diesen Eintrag löschen?')) { I.ausgaben = I.ausgaben.filter(x => x !== a); save(); render(); } } }, '×'))));
+    });
+    card.append(tl);
+  }
+  app.append(card);
+}
+const pct = x => fmt(x * 100, 1) + ' %';
+
+/* ================= Ansicht: Übersicht ================= */
+function viewUebersicht() {
+  const ms = months(), sp = sparSeries();
+  const cardC = h('div', { class: 'card' }, h('h2', {}, 'Sparkonto-Verlauf (Plan)'));
+  cardC.append(chart(ms.filter(m => m >= S.sparkonto.startMonth).map(m => ({ m, v: sp[m] }))));
+  app.append(cardC);
+
+  const card = h('div', { class: 'card' }, h('h2', {}, 'Monatliche Einzahlungen pro Person'));
+  const t = h('table', {}, h('tr', {}, h('th', {}, 'Monat'), h('th', {}, 'Phase'), h('th', { class: 'n' }, 'Total gem. Konto'),
+    h('th', { class: 'n' }, 'Einzahlung ' + pA()), h('th', { class: 'n' }, 'Einzahlung ' + pB()),
+    h('th', { class: 'n' }, 'Rest ' + pA()), h('th', { class: 'n' }, 'Rest ' + pB()), h('th', { class: 'n' }, 'Sparkonto')));
+  let lastPh = null;
+  ms.forEach(m => {
+    const c = calc(m);
+    const tr = h('tr', { class: m === nowM() ? 'cur' : '', style: 'cursor:pointer', title: 'Monat öffnen', onclick: () => { curM = m; tab = 'monat'; document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('active', x.dataset.tab === 'monat')); render(); } },
+      h('td', {}, mLabel(m)), h('td', {}, c.ph && c.ph !== lastPh ? c.ph.name : ''),
+      h('td', { class: 'n' }, fmt(c.total)), h('td', { class: 'n' }, fmt(c.aA)),
+      h('td', { class: 'n' }, fmt(c.aB) + (c.bFromSpar ? ' *' : '')),
+      h('td', { class: 'n' }, c.ph ? fmt(c.restA) : '–'), h('td', { class: 'n' }, c.ph ? fmt(c.restB) : '–'),
+      h('td', { class: 'n ' + ((sp[m] ?? 0) < 0 ? 'neg' : '') }, fmt(sp[m] ?? 0)));
+    lastPh = c.ph; t.append(tr);
+  });
+  card.append(h('div', { class: 'scroll' }, t), h('div', { class: 'hint', style: 'margin-top:8px' }, '* wird aus dem Sparkonto bezahlt. Auf eine Zeile klicken, um den Monat zu öffnen. Zeitraum bis: '),
+    h('div', { class: 'row', style: 'margin-top:4px' }, field(S.range, 'to', 'month')));
+  app.append(card);
+}
+
+function chart(data) {
+  const wrap = h('div', { class: 'chart' });
+  if (data.length < 2) { wrap.append('Zu wenig Daten.'); return wrap; }
+  const W = 860, H = 280, L = 70, R = 36, T = 16, B = 34;
+  const vals = data.map(d => d.v);
+  let lo = Math.min(0, ...vals), hi = Math.max(...vals);
+  const step = niceStep((hi - lo) / 4); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = i => L + i * (W - L - R) / (data.length - 1);
+  const y = v => T + (hi - v) * (H - T - B) / (hi - lo || 1);
+  const css = getComputedStyle(document.documentElement);
+  const acc = css.getPropertyValue('--accent').trim(), line = css.getPropertyValue('--line').trim(), ink3 = css.getPropertyValue('--ink-3').trim();
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sparkonto-Verlauf">`;
+  for (let v = lo; v <= hi + 1e-6; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${line}" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="${ink3}">${fmt(v, 0)}</text>`;
+  data.forEach((d, i) => { if (i % 3 === 0) s += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="${ink3}">${mLabel(d.m)}</text>`; });
+  const pts = data.map((d, i) => `${x(i)},${y(d.v)}`).join(' ');
+  s += `<polygon points="${x(0)},${y(Math.max(lo, 0))} ${pts} ${x(data.length - 1)},${y(Math.max(lo, 0))}" fill="${acc}" opacity="0.10"/>`;
+  s += `<polyline points="${pts}" fill="none" stroke="${acc}" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<line id="hx" y1="${T}" y2="${H - B}" stroke="${ink3}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>`;
+  s += `<circle id="hd" r="5" fill="${acc}" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="hit"/></svg>`;
+  wrap.innerHTML = s;
+  const tip = h('div', { class: 'tip' }); wrap.append(tip);
+  const svg = wrap.querySelector('svg'), hx = wrap.querySelector('#hx'), hd = wrap.querySelector('#hd');
+  svg.addEventListener('mousemove', e => {
+    const r = svg.getBoundingClientRect(); const px = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(data.length - 1, Math.round((px - L) / ((W - L - R) / (data.length - 1)))));
+    const d = data[i];
+    hx.setAttribute('x1', x(i)); hx.setAttribute('x2', x(i)); hx.setAttribute('visibility', 'visible');
+    hd.setAttribute('cx', x(i)); hd.setAttribute('cy', y(d.v)); hd.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${mLabel(d.m)}</b><br>Sparkonto: ${chf(d.v)}`; tip.style.display = 'block';
+    const tx = x(i) * r.width / W; tip.style.left = Math.min(tx + 12, r.width - 170) + 'px'; tip.style.top = (y(d.v) * r.height / H - 50) + 'px';
+  });
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; hx.setAttribute('visibility', 'hidden'); hd.setAttribute('visibility', 'hidden'); });
+  return wrap;
+}
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+
+/* ================= Ansicht: Fixkosten ================= */
+function viewFixkosten() {
+  const card = h('div', { class: 'card' }, h('h2', {}, 'Fixkosten & Budgetposten'),
+    h('div', { class: 'hint', style: 'margin-bottom:10px' }, '„Ab“ / „Bis“ leer = gilt immer. Art „Eingang“ wird abgezogen (z.B. Kinderzulagen). Art „Sparen“ fliesst aufs Sparkonto. Jährliche Beträge werden automatisch durch 12 geteilt.'));
+  const t = h('table', {}, h('tr', {}, h('th', {}, 'Posten'), h('th', { class: 'n' }, 'Betrag'), h('th', {}, 'Häufigkeit'), h('th', {}, 'Art'),
+    h('th', {}, 'Ab'), h('th', {}, 'Bis'), h('th', { class: 'n' }, 'pro Monat'), h('th', {}, 'Notiz'), h('th')));
+  S.items.forEach((it, i) => {
+    t.append(h('tr', {},
+      h('td', {}, field(it, 'name', 'text', { cls: 'w-full' })),
+      h('td', { class: 'n' }, field(it, 'betrag', 'number')),
+      h('td', {}, sel(it, 'freq', [['monat', 'monatlich'], ['quartal', 'quartalsweise'], ['halbjahr', 'halbjährlich'], ['jahr', 'jährlich']])),
+      h('td', {}, sel(it, 'typ', [['kosten', 'Ausgabe'], ['abzug', 'Eingang (−)'], ['sparen', 'Sparen']])),
+      h('td', {}, field(it, 'from', 'month')), h('td', {}, field(it, 'to', 'month')),
+      h('td', { class: 'n' }, fmt(num(it.betrag) / (FREQ[it.freq] || 1))),
+      h('td', {}, field(it, 'notiz', 'text', { cls: 'w-full' })),
+      h('td', {}, h('button', { class: 'icon', title: 'Löschen', onclick: () => { if (confirm('„' + it.name + '“ löschen?')) { S.items.splice(i, 1); save(); render(); } } }, '×'))));
+  });
+  card.append(h('div', { class: 'scroll' }, t),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: () => { S.items.push({ id: newId(), name: 'Neuer Posten', betrag: 0, freq: 'monat', typ: 'kosten', from: '', to: '', notiz: '' }); save(); render(); } }, '+ Posten hinzufügen')));
+  app.append(card);
+}
+
+/* ================= Ansicht: Phasen & Regeln ================= */
+function viewRegeln() {
+  const pc = h('div', { class: 'card' }, h('h2', {}, 'Personen'),
+    h('div', { class: 'row' }, h('label', { class: 'f' }, 'Person A', field(S.persons, 'a')), h('label', { class: 'f' }, 'Person B', field(S.persons, 'b'))));
+  app.append(pc);
+
+  app.append(h('h2', { style: 'margin:22px 0 10px' }, 'Phasen'),
+    h('div', { class: 'hint', style: 'margin-bottom:10px' }, 'Eine Phase gilt ab ihrem Startmonat bis zum Start der nächsten Phase.'));
+  [...S.phases].sort((a, b) => a.from.localeCompare(b.from)).forEach(ph => {
+    const c = h('div', { class: 'card phase' });
+    c.append(h('div', { class: 'row', style: 'justify-content:space-between' },
+      h('div', { class: 'row' }, h('label', { class: 'f' }, 'Name', field(ph, 'name', 'text', { cls: 'w-full' })), h('label', { class: 'f' }, 'Ab Monat', field(ph, 'from', 'month'))),
+      h('button', { class: 'icon', title: 'Phase löschen', onclick: () => { if (confirm('Phase „' + ph.name + '“ löschen?')) { S.phases = S.phases.filter(p => p !== ph); save(); render(); } } }, '×')));
+    c.append(h('div', { class: 'row', style: 'margin-top:10px' },
+      h('label', { class: 'f' }, 'Lohn ' + pA() + ' (netto/Mt)', field(ph, 'lohnA', 'number')),
+      h('label', { class: 'f' }, 'Lohn ' + pB() + ' bei 100 %', field(ph, 'lohnB100', 'number')),
+      h('label', { class: 'f' }, 'Pensum ' + pB() + ' %', field(ph, 'pensumB', 'number')),
+      h('label', { class: 'f' }, 'Aufteilung', sel(ph, 'split', [['gleich', '50 / 50'], ['lohn', 'nach Lohn'], ['fix', 'fester Prozentsatz']]))),
+      ph.split === 'fix' ? h('label', { class: 'f' }, 'Anteil ' + pA() + ' %', field(ph, 'pctA', 'number')) : null);
+    c.append(h('div', { class: 'row', style: 'margin-top:10px' },
+      h('label', { class: 'f' }, 'Vorsorge ' + pB(), sel(ph, 'vorsorge', [['keine', 'nichts Besonderes'], ['ausgleich', 'Ausgleich für reduziertes Pensum (gemeinsam)'], ['sparkonto', 'voll aus Sparkonto (Urlaub)']])),
+      h('label', { class: 'f' }, 'Anteil ' + pB() + ' an den Fixkosten',
+        h('select', { onchange: e => { ph.anteilBausSparkonto = e.target.value === 'true'; save(); render(); } },
+          h('option', { value: 'false', selected: !ph.anteilBausSparkonto }, 'zahlt ' + pB()),
+          h('option', { value: 'true', selected: !!ph.anteilBausSparkonto }, 'aus dem Sparkonto')))));
+    const cc = calc(ph.from);
+    c.append(h('div', { class: 'rule', html: `Ergebnis ab ${mLabel(ph.from)}: <b>${esc(pA())} ${chf(cc.aA)}</b> · <b>${esc(pB())} ${chf(cc.aB)}</b>${cc.bFromSpar ? ' (aus Sparkonto)' : ''} pro Monat` }));
+    app.append(c);
+  });
+  app.append(h('button', { class: 'btn', style: 'margin-bottom:22px', onclick: () => {
+    const last = [...S.phases].sort((a, b) => a.from.localeCompare(b.from)).pop();
+    S.phases.push({ ...(last ? structuredClone(last) : DEFAULT.phases[0]), id: newId(), name: 'Neue Phase', from: last ? addM(last.from, 12) : nowM() }); save(); render();
+  } }, '+ Phase hinzufügen'));
+
+  // Vorsorge
+  const V = S.vorsorge;
+  const vc = h('div', { class: 'card' }, h('h2', {}, 'Vorsorge ' + pB() + ' (Werte bei 100 %)'),
+    h('div', { class: 'row' },
+      h('label', { class: 'f' }, 'BVG Arbeitgeber', field(V, 'bvgAG', 'number')),
+      h('label', { class: 'f' }, 'BVG Arbeitnehmerin', field(V, 'bvgAN', 'number')),
+      h('label', { class: 'f' }, 'Säule 3a / Mt', field(V, 's3a', 'number'))),
+    h('h3', { style: 'margin-top:14px' }, 'Zusätzlich während Urlaub aus Sparkonto'));
+  const vt = h('table');
+  (V.extras || []).forEach((e, i) => vt.append(h('tr', {}, h('td', {}, field(e, 'name')), h('td', { class: 'n' }, field(e, 'betrag', 'number')),
+    h('td', {}, h('button', { class: 'icon', onclick: () => { V.extras.splice(i, 1); save(); render(); } }, '×')))));
+  vc.append(vt, h('button', { class: 'btn', style: 'margin-top:8px', onclick: () => { (V.extras ||= []).push({ id: newId(), name: 'Neu', betrag: 0 }); save(); render(); } }, '+ Posten'));
+  const base = num(V.bvgAG) + num(V.bvgAN) + num(V.s3a);
+  vc.append(h('div', { class: 'rule', html: `BVG + 3a total: <b>${chf(base)}</b> / Mt. Bei Pensum 70 % fehlen 30 % → Ausgleich <b>${chf(base * 0.3)}</b>. Während Urlaub inkl. Extras: <b>${chf(base + (V.extras || []).reduce((s, e) => s + num(e.betrag), 0))}</b> / Mt.` }));
+  app.append(vc);
+
+  // Sparkonto
+  const SK = S.sparkonto;
+  const sc = h('div', { class: 'card' }, h('h2', {}, 'Sparkonto'),
+    h('div', { class: 'row' }, h('label', { class: 'f' }, 'Startstand CHF', field(SK, 'start', 'number')), h('label', { class: 'f' }, 'per Monat', field(SK, 'startMonth', 'month'))),
+    h('h3', { style: 'margin-top:14px' }, 'Einmalige Buchungen (− = Bezug)'));
+  const st = h('table', {}, h('tr', {}, h('th', {}, 'Monat'), h('th', { class: 'n' }, 'Betrag'), h('th', {}, 'Text'), h('th')));
+  (SK.buchungen || []).forEach((b, i) => st.append(h('tr', {}, h('td', {}, field(b, 'monat', 'month')), h('td', { class: 'n' }, field(b, 'betrag', 'number')), h('td', {}, field(b, 'text', 'text', { cls: 'w-full' })),
+    h('td', {}, h('button', { class: 'icon', onclick: () => { SK.buchungen.splice(i, 1); save(); render(); } }, '×')))));
+  sc.append(st, h('button', { class: 'btn', style: 'margin-top:8px', onclick: () => { (SK.buchungen ||= []).push({ id: newId(), monat: nowM(), betrag: 0, text: '' }); save(); render(); } }, '+ Buchung'));
+  app.append(sc);
+
+  app.append(h('div', { class: 'card' }, h('h2', {}, 'Zurücksetzen'),
+    h('div', { class: 'hint', style: 'margin-bottom:8px' }, 'Löscht alle Daten auf diesem Gerät. Erfasste Ist-Werte gehen verloren – vorher „Sichern“.'),
+    h('button', { class: 'btn', onclick: () => { if (confirm('Wirklich alle Daten auf diesem Gerät löschen? Erfasste Daten gehen verloren.')) { S = structuredClone(DEFAULT); save(); render(); } } }, 'Alle Daten löschen')));
+}
+
+/* ================= Sichern / Laden ================= */
+document.getElementById('btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: 'Familienbudget-' + new Date().toISOString().slice(0, 10) + '.json' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+document.getElementById('btnImport').onclick = () => document.getElementById('fileImport').click();
+document.getElementById('fileImport').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!d.items || !d.phases || !d.sparkonto) throw new Error('Format');
+      if (confirm('Daten aus „' + f.name + '“ laden? Die aktuellen Daten im Browser werden ersetzt.')) { S = d; S.ist ||= {}; save(); render(); }
+    } catch (err) { alert('Datei konnte nicht gelesen werden.'); }
+    e.target.value = '';
+  };
+  rd.readAsText(f);
+};
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
